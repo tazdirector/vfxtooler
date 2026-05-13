@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
+import { put } from '@vercel/blob'
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -25,14 +26,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!file) return NextResponse.json({ error: 'No file provided' }, { status: 400 })
   if (!file.name.endsWith('.pdf')) return NextResponse.json({ error: 'Only PDF files are supported' }, { status: 400 })
 
-  const uploadDir = path.join(process.cwd(), 'public', 'uploads')
-  await mkdir(uploadDir, { recursive: true })
-
   const filename = `${id}-${Date.now()}-${file.name.replace(/[^a-z0-9.\-_]/gi, '_')}`
-  const storagePath = path.join(uploadDir, filename)
+  let storagePath: string
 
-  const buffer = Buffer.from(await file.arrayBuffer())
-  await writeFile(storagePath, buffer)
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(filename, file, { access: 'public' })
+    storagePath = blob.url
+  } else {
+    const uploadDir = path.join(process.cwd(), 'public', 'uploads')
+    await mkdir(uploadDir, { recursive: true })
+    const buffer = Buffer.from(await file.arrayBuffer())
+    await writeFile(path.join(uploadDir, filename), buffer)
+    storagePath = path.join(uploadDir, filename)
+  }
 
   const episodeRaw = formData.get('episodeNumber')
   const episodeNumber = episodeRaw ? parseInt(episodeRaw as string, 10) : null

@@ -69,7 +69,13 @@ function extractJson(text: string): string {
 }
 
 export async function parseScriptPdf(filePath: string): Promise<ScriptParseResult> {
-  const pdfBuffer = fs.readFileSync(filePath)
+  let pdfBuffer: Buffer
+  if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
+    const res = await fetch(filePath)
+    pdfBuffer = Buffer.from(await res.arrayBuffer())
+  } else {
+    pdfBuffer = fs.readFileSync(filePath)
+  }
   const pdfBase64 = pdfBuffer.toString('base64')
 
   const response = await anthropic.messages.create({
