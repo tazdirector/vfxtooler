@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  showType    String   @default("Film")
+  totalShots    Int      @default(0)
+  numEpisodes   Int      @default(1)
+  vfxDensityPct Float    @default(50)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  scripts   Script[]
+  vfxAssets VfxAsset[]
+  scenarios BudgetScenario[]
+}
+
+model Script {
+  id            String    @id @default(cuid())
+  projectId     String
+  episodeNumber Int?
+  filename      String
+  storagePath   String
+  parsedAt      DateTime?
+  createdAt     DateTime  @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scenes  Scene[]
+}
+
+model Scene {
+  id          String  @id @default(cuid())
+  scriptId    String
+  sceneNumber String
+  intExt      String  @default("INT")
+  location    String
+  timeOfDay   String  @default("DAY")
+  description String
+  vfxSummary  String?
+  isVfxScene  Boolean @default(false)
+  keywords    String  @default("[]")
+  bucket      String?
+  pageCount   Float   @default(1.0)
+
+  script Script @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  shots  Shot[]
+}
+
+model VfxAsset {
+  id                 String  @id @default(cuid())
+  projectId          String
+  name               String
+  assetType          String  @default("OTHER")
+  estimatedBuildCost Float   @default(0)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Shot {
+  id          String @id @default(cuid())
+  sceneId     String
+  projectId   String
+  bucket      String @default("MEDIUM")
+  description String @default("")
+
+  scene Scene @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+}
+
+model BudgetScenario {
+  id        String   @id @default(cuid())
+  projectId String
+  name      String
+  type      String   @default("ballpark")
+  assetPct  Float    @default(15)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project            Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  bucketAllocations  BucketAllocation[]
+  crewRoster         CrewRoster[]
+  productionCalendar ProductionCalendar?
+  overheadConfig     OverheadConfig?
+  taxIncentives      TaxIncentive[]
+  episodeConfigs     EpisodeConfig[]
+  additionalSpends   AdditionalSpend[]
+}
+
+model EpisodeConfig {
+  id            String  @id @default(cuid())
+  scenarioId    String
+  episode       Int
+  shotsOverride Int?
+  adjustPct     Int     @default(0)
+
+  scenario BudgetScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@unique([scenarioId, episode])
+}
+
+model BucketAllocation {
+  id             String  @id @default(cuid())
+  scenarioId     String
+  bucket         String
+  unitCost       Float   @default(0)
+  customUnitCost Float?
+  region         String  @default("london")
+  label          String?
+  description    String?
+
+  scenario BudgetScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+}
+
+model CostProfile {
+  id       String @id @default(cuid())
+  name     String
+  region   String
+  bucket   String
+  unitCost Float
+}
+
+model CrewRoster {
+  id          String @id @default(cuid())
+  scenarioId  String
+  role        String
+  ratePerWeek Float  @default(0)
+  phase       String @default("all")
+  weeks       Float  @default(0)
+
+  scenario BudgetScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+}
+
+model ProductionCalendar {
+  id         String @id @default(cuid())
+  scenarioId String @unique
+  prepWeeks  Float  @default(0)
+  shootWeeks Float  @default(0)
+  postWeeks  Float  @default(0)
+
+  scenario BudgetScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+}
+
+model OverheadConfig {
+  id         String @id @default(cuid())
+  scenarioId String @unique
+  fringePct  Float  @default(12)
+  kitPct     Float  @default(3)
+  travelPct  Float  @default(5)
+  miscPct    Float  @default(2)
+
+  scenario BudgetScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+}
+
+model TaxIncentive {
+  id         String @id @default(cuid())
+  scenarioId String
+  region     String
+  ratePct    Float  @default(0)
+
+  scenario BudgetScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+}
+
+model AdditionalSpend {
+  id         String @id @default(cuid())
+  scenarioId String
+  label      String
+  amount     Float  @default(0)
+
+  scenario BudgetScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+}
